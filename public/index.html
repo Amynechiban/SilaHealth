@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">    <title>SilaHealth</title>
+</head>
+<body>
+<header class="d-flex align-items-center px-4 py-2 bg-white border-bottom">
+    <div class="logo">
+        <img src="/assets/logo.png" alt="SilaHealth" style="height: 60px; width: auto;">
+    </div>
+</header>
+<main class="bg-light d-flex align-items-center justify-content-center min-vh-100" style="">
+<div id="card" class="card p-4 shadow-sm" style="max-width: 500px;width: 200%;">
+    <p class="text-center small mb-4" id="message" ></p>
+    <form id="login-form">
+    <h4 class="text-center mb-3">Sign In</h4>
+    <input type="text" name="username" class="form-control mb-3" placeholder="username" autocomplete="username" required>
+    <input type="password" name="password" class="form-control mb-3" placeholder="Password" autocomplete="current-password" required>
+    <button class="btn btn-primary w-100" type="submit">Log In</button>
+    </form>
+</div>
+</main>
+
+<script src="login.js"></script>
+</body>
+</html>

@@ -1,0 +1,73 @@
+require("dotenv").config();
+const express = require("express");
+const app = express();
+const pool = require("./db")
+const bcrypt = require("bcrypt");
+const session = require('express-session');
+
+app.use(express.static("public"));
+app.use(express.json());
+app.use(session({
+    secret: process.env.SESSION_SECRET,
+    resave:false,
+    saveUninitialized:false,
+    cookie:{httpOnly:true, sameSite:'lax', maxAge:2*60*60*1000},
+}));
+
+app.get("/api/health",(req,res) => {
+   res.json({"status":"ok"}) ;
+});
+
+app.post("/api/login", async (req,res) => {
+    const {username, password} = req.body || {};
+    if (typeof username !== "string" || typeof password !== "string" || username.trim() === ""
+    ){
+        return res.status(400).json({error: "Username and password are required"});
+    }
+    try{
+        const [rows] = await pool.execute("select id_compte, mot_de_passe_hash, actif, role, nom_utilisateur from compte where nom_utilisateur=?",[username.trim()]);
+        const row = rows[0];
+
+        if (!row) {
+            return res.status(401).json({error:"Wrong username or password"});
+        }
+
+        const ok = await bcrypt.compare(password, row.mot_de_passe_hash);
+
+        if (!ok){
+            return res.status(401).json({error:"Wrong username or password"});
+
+        }if (row.actif != 1){
+            return res.status(403).json({error:"This account is disabled"});
+
+        }else{
+            await pool.execute("update compte set date_derniere_connexion = NOW() where id_compte = ?", [row.id_compte]);
+            req.session.user = { id: row.id_compte, username: row.nom_utilisateur, role: row.role };
+            res.status(200).json({id:row.id_compte, username:row.nom_utilisateur, role:row.role});
+        }
+    }
+    catch (err){
+        console.log(err);
+        res.status(500).json({error:"Server error"});
+    }
+});
+
+app.get("/api/me", (req, res) => {
+    if (!req.session.user){
+        return res.status(401).json({error: "Not logged in"});
+    }
+    res.json(req.session.user);
+});
+
+app.post("/api/logout", (req, res) => {
+    req.session.destroy(() => {
+        res.clearCookie("connect.sid")
+        res.status(200).json({ok: true});
+    });
+});
+
+
+app.listen(3000, () => {
+    console.log("Server started on http://localhost:3000");
+});
+

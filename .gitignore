@@ -1,0 +1,17 @@
+# Dependencies (recreated with npm install)
+node_modules/
+
+# Secrets (never share)
+.env
+
+/sql/2_data.sql
+/sql/5_user.sql
+todo.md
+
+# Logs and OS junk
+npm-debug.log*
+.DS_Store
+Thumbs.db
+# Editor folders
+.idea/
+.vscode/
