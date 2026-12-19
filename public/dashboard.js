@@ -5,7 +5,6 @@ logout.addEventListener('click', async () => {
        method: "POST"});
     window.location.href = '/'
 });
-
 async function loadDashboard(){
     try {
         const response = await fetch('/api/me', {
@@ -33,20 +32,9 @@ async function loadDashboard(){
     }
     catch (e){
         const p = document.getElementById("info");
-        p.textContent = e;
+        p.textContent = e.error;
     }
 
 }
-
-
-
-
-
-
-
-
-
-
-
 
 loadDashboard();
