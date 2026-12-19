@@ -117,6 +117,35 @@ app.patch("/api/admin/users/:id", async (req, res) => {
 
 });
 
+app.post('/api/admin/users', async (req, res) => {
+    const {username, password, email, role, profile} = req.body || {};
+    if (typeof username !== "string" || typeof password !== "string" || typeof email !== "string" || typeof role !== "string"
+        || username.trim() === "" || password.trim() === "" || role.trim() === "" || email.trim() === ""
+    ){
+        return res.status(400).json({error: "Username, email and password are required"});
+    }
+    if (password.length < 8){
+        return res.status(400).json({error: "Password length needs at least 8 characters"});
+    }
+    if (role !== "admin") {
+        if (role === "patient"){
+            const {nom, prenom, telephone, adresse, groupe_sanguin, sexe, date_naissance} = profile || {};
+
+        }
+    }
+    try {
+        const passwordHashed = await bcrypt.hash(password, 10);
+        const [result] = await pool.execute('insert into Compte (nom_utilisateur,mot_de_passe_hash,email,role) values (?,?,?,?)', [username,passwordHashed,email,role]);
+        res.status(201).json({id: result.insertId});
+
+    }catch (e){
+        if (e.code === "ER_DUP_ENTRY") {
+            return res.status(409).json({error: "Username, email or professional number already used"});
+        }console.error(e);
+        res.status(500).json({error: "Server error"});
+    }
+});
+
 
 app.listen(3000, () => {
     console.log("Server started on http://localhost:3000");
