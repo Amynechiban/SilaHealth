@@ -1,6 +1,8 @@
+const msg = document.getElementById('message');
 
 function createRow(user){
     const tr = document.createElement('tr');
+    const button = document.createElement('button');
     for (let [key,value] of Object.entries(user)){
         const td = document.createElement('td');
         if (key === 'actif'){
@@ -16,7 +18,36 @@ function createRow(user){
         td.textContent = value;
         tr.append(td);
     }
+    button.textContent = Boolean(user.actif)?"Disable":"Enable";
+    button.className = "btn btn-sm ";
+    button.classList.add(!Boolean(user.actif)?"btn-outline-success":"btn-outline-danger");
+    tr.append(button);
+    button.addEventListener('click', () => setActive(user.id_compte, !user.actif));
+
     return tr;
+}
+
+async function setActive(id, active){
+    try {
+        const response = await fetch('/api/admin/users/'+id.toString(), {
+            method:"PATCH",
+            headers: { "Content-Type": "application/json" },
+            body:JSON.stringify({"active": active})
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            msg.textContent = data.error;
+            msg.classList.add("text-danger");
+            return;
+        }
+        msg.textContent = "";
+        loadUsers();
+    }catch (e){
+        console.error(e);
+        msg.textContent = "Something went wrong";
+        msg.classList.add("text-danger");
+
+    }
 }
 
 
@@ -41,7 +72,6 @@ async function loadUsers(){
 
     }catch (e){
         console.error(e);
-        const msg = document.getElementById('message');
         msg.textContent = "Something went wrong";
         msg.classList.add('text-danger');
         return;

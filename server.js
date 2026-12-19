@@ -89,7 +89,30 @@ app.get("/api/admin/users", async (req, res) => {
         res.status(200).json(rows);
 
     }catch (e){
+        console.error(e);
         return res.status(500).json({error:"Server error"})
+    }
+});
+
+app.patch("/api/admin/users/:id", async (req, res) => {
+    const id = Number(req.params.id);
+    const { active } = req.body || {};
+
+    if (!Number.isInteger(id) || typeof active !== "boolean") {
+        return res.status(400).json({ error: "Invalid request" });
+    }
+    if (id === req.session.user.id){
+        return res.status(400).json({error:"You can't change your own account"});
+    }
+    try {
+        const [result] = await pool.execute("update Compte set actif=? where id_compte=?",[active,id]);
+        if (result.affectedRows === 0){
+            return res.status(404).json({error:"Unknown account"})
+        }
+        res.status(200).json({ok:true});
+    }catch (e){
+        console.error(e);
+        res.status(500).json({error: "Server error"});
     }
 
 });
