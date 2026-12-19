@@ -14,6 +14,22 @@ app.use(session({
     cookie:{httpOnly:true, sameSite:'lax', maxAge:2*60*60*1000},
 }));
 
+function requireLogin(req, res, next){
+    if (!req.session.user){
+        return res.status(401).json({error: "Not logged in"});
+    }next();
+}
+
+function requireRole(role){
+    return (req, res, next) => {
+        if (req.session.user.role != role){
+            return res.status(403).json({error: "You are not allowed"});
+        }next();
+    };
+}
+
+
+
 app.get("/api/health",(req,res) => {
    res.json({"status":"ok"}) ;
 });
@@ -64,6 +80,18 @@ app.post("/api/logout", (req, res) => {
         res.clearCookie("connect.sid")
         res.status(200).json({ok: true});
     });
+});
+
+app.use("/api/admin", requireLogin, requireRole("admin"));
+app.get("/api/admin/users", async (req, res) => {
+    try{
+        const [rows] = await pool.execute("select * from Vue_Comptes");
+        res.json(rows);
+
+    }catch (e){
+        return res.status(500).json({error:"Server error"})
+    }
+
 });
 
 
