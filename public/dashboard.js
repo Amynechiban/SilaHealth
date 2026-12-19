@@ -1,10 +1,4 @@
-const logout = document.getElementById("logout");
 
-logout.addEventListener('click', async () => {
-    const response = await fetch('/api/logout', {
-       method: "POST"});
-    window.location.href = '/'
-});
 async function loadDashboard(){
     try {
         const response = await fetch('/api/me', {
@@ -27,12 +21,20 @@ async function loadDashboard(){
             tuteur: "The patients you look after will appear here.",
         };
         p.textContent = ROLE_TEXT[data.role];
+        if (data.role === 'admin'){
+            const a = document.createElement('a');
+            a.href = '/admin.html';
+            a.textContent = "Consult users here";
+            document.querySelector("main").append(a);
+        }
 
 
     }
     catch (e){
+        console.error(e);
         const p = document.getElementById("info");
-        p.textContent = e.error;
+        p.textContent = "Something went wrong";
+        p.classList.add("text-danger");
     }
 
 }

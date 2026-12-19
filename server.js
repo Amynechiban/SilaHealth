@@ -86,7 +86,7 @@ app.use("/api/admin", requireLogin, requireRole("admin"));
 app.get("/api/admin/users", async (req, res) => {
     try{
         const [rows] = await pool.execute("select * from Vue_Comptes");
-        res.json(rows);
+        res.status(200).json(rows);
 
     }catch (e){
         return res.status(500).json({error:"Server error"})
