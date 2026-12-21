@@ -127,23 +127,54 @@ app.post('/api/admin/users', async (req, res) => {
     if (password.length < 8){
         return res.status(400).json({error: "Password length needs at least 8 characters"});
     }
-    if (role !== "admin") {
-        if (role === "patient"){
-            const {nom, prenom, telephone, adresse, groupe_sanguin, sexe, date_naissance} = profile || {};
-
+    const REQUIRED_FIELDS = {
+        admin : [],
+        medecin: ["nom", "prenom", "telephone", "numero_professionnel", "adresse_professionnelle"],
+        patient: ["nom", "prenom", "telephone", "adresse", "groupe_sanguin", "sexe", "date_naissance"],
+        tuteur: ["nom", "prenom", "telephone", "adresse"]
+    };
+    const details = profile || {};
+    if (!Object.hasOwn(REQUIRED_FIELDS, role)){
+        return res.status(400).json({error: "Unknown role"});
+    }
+    for (const field of REQUIRED_FIELDS[role]){
+        if (!Object.hasOwn(details, field) || typeof details[field] !== "string" ||details[field].trim() === "" ){
+            return res.status(400).json({error: "Incorrect or missing details: " + field});
         }
     }
+    const conn = await pool.getConnection();
     try {
+        await conn.beginTransaction();
         const passwordHashed = await bcrypt.hash(password, 10);
-        const [result] = await pool.execute('insert into Compte (nom_utilisateur,mot_de_passe_hash,email,role) values (?,?,?,?)', [username,passwordHashed,email,role]);
-        res.status(201).json({id: result.insertId});
-
+        const [result] = await conn.execute('insert into Compte (nom_utilisateur,mot_de_passe_hash,email,role) values (?,?,?,?)', [username.trim(),passwordHashed,email.trim(),role]);
+        const id = result.insertId;
+        if (role === "medecin"){
+            await conn.execute("insert into Medecin (nom, prenom, telephone, numero_professionnel,adresse_professionnelle, id_compte) values (?,?,?,?,?,?)", [details.nom, details.prenom, details.telephone, details.numero_professionnel, details.adresse_professionnelle, id]);
+        }if (role === "patient"){
+            await conn.execute("insert into Patient (nom,prenom,adresse,groupe_sanguin,telephone,sexe,date_naissance, id_compte,allergies ,antecedents_medicaux) values (?,?,?,?,?,?,?,?,?,?)",[details.nom, details.prenom,details.adresse, details.groupe_sanguin, details.telephone, details.sexe,details.date_naissance, id,details.allergies || null, details.antecedents_medicaux || null]);
+        }
+        if (role === "tuteur"){
+            await conn.execute("insert into Tuteur (nom, prenom, telephone, adresse, id_compte) values (?,?,?,?,?)", [details.nom, details.prenom, details.telephone, details.adresse,id]);
+        }
+        await conn.commit();
+        res.status(201).json({id: id});
     }catch (e){
+        await conn.rollback();
         if (e.code === "ER_DUP_ENTRY") {
-            return res.status(409).json({error: "Username, email or professional number already used"});
-        }console.error(e);
+            return res.status(409).json({error: "Username, email or phone number already used"});
+        }if (e.code === 'ER_CHECK_CONSTRAINT_VIOLATED'){
+            return res.status(400).json({error: "A value is not allowed"});
+        }
+        console.error(e);
         res.status(500).json({error: "Server error"});
+    }finally {
+        conn.release();
     }
+
+
+
+
+
 });
 
 
