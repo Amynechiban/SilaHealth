@@ -27,6 +27,13 @@ async function loadDashboard(){
             a.textContent = "Consult users here";
             document.querySelector("main").append(a);
         }
+        if (data.role === "medecin"){
+            const a = document.createElement('a');
+            a.href = '/doctor.html';
+            a.textContent = "View patients and consultations here";
+            document.querySelector("main").append(a);
+
+        }
 
 
     }

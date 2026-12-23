@@ -192,7 +192,7 @@ app.use("/api/doctor", requireLogin, requireRole("medecin"), loadDoctor);
 app.get("/api/doctor/patients", async (req, res) => {
     try {
         const [rows] = await pool.execute(
-            "select id_patient, numero_dossier, nom, prenom, niveau_acces, date_fin from Vue_Patients_Autorises where id_medecin=? order by nom, prenom",
+            "select id_patient, numero_dossier, Concat(nom,' ',prenom) as nom, niveau_acces, date_fin from Vue_Patients_Autorises where id_medecin=? order by nom, prenom",
             [req.medecinId]
         );
         res.json(rows);
@@ -212,6 +212,61 @@ app.get("/api/doctor/consultations", async (req, res) => {
     }catch (e){
         return res.status(500).json({error: "Internal sever error"});
     }
+});
+
+app.patch("/api/doctor/consultations/:id", async (req, res) => {
+    const id = Number(req.params.id);
+    const { statut } = req.body || {};
+    const allowed_vals = ["realisee", "annulee" , "absent"];
+    if (!Number.isInteger(id) || !allowed_vals.includes(statut) ) {
+        return res.status(400).json({ error: "Invalid request" });
+    }
+    try {
+        const [result] = await pool.execute("update Consultation set statut=? where id_consultation=? and id_medecin=? and statut='planifiee'",[statut, id, req.medecinId]);
+        if (result.affectedRows === 0){
+            return res.status(404).json({error:"No planned consultation with this id"});
+        }
+        res.status(200).json({ok:true});
+    }catch (e){
+        console.error(e);
+        return res.status(500).json({error:"Internal server error"});
+    }
+
+
+});
+
+app.post("/api/doctor/consultations", async (req, res) => {
+   const {id_patient, date, motif} = req.body || {};
+   const id = Number(id_patient);
+   const when = new Date(date);
+
+   if (!Number.isInteger(id) || typeof date !== "string" || typeof motif !== "string" || date.trim() === "" || motif.trim() === ""){
+       return res.status(400).json({error:"Patient, date and reason are required"});
+   }
+   if (Number.isNaN(when.getTime()) || date <= new Date()){
+       return res.status(400).json({error:"The date must be in the future"})
+   }else{
+       try {
+           const [row] = await pool.execute("SELECT niveau_acces FROM Vue_Patients_Autorises WHERE id_medecin = ? AND id_patient = ?",[req.medecinId, id]);
+           if (row.length === 0){
+               return res.status(403).json({error:"You have no access to this patient"})
+           }
+           const auth = row[0].niveau_acces;
+           if (auth === "lecture"){
+               return res.status(403).json({error:"Read-only access to this patient"})
+
+           }
+           if (auth === "ecriture" || auth === "complet"){
+               const [result] = await pool.execute("insert into Consultation (id_patient, date_heure_consultation, motif, id_medecin) values (?,?,?,?)",[id,date,motif,req.medecinId]);
+               return res.status(201).json({ id: result.insertId });           }
+
+       }catch (e){
+           console.error(e);
+           return res.status(500).json({error:"Internal server error"});
+
+       }
+
+   }
 });
 
 
