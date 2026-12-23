@@ -14,6 +14,21 @@ app.use(session({
     cookie:{httpOnly:true, sameSite:'lax', maxAge:2*60*60*1000},
 }));
 
+async function loadDoctor(req, res, next){
+    try {
+        const [row] = await pool.execute("select id_medecin from Medecin where id_compte=?",[req.session.user.id]);
+        if (!row[0]){
+            return res.status(403).json({error:"No doctor profile for this account"});
+        }
+        req.medecinId = row[0].id_medecin;
+        next();
+
+    }catch (e){
+        console.error(e);
+        return res.status(500).json({error:"something went wrong"});
+    }
+}
+
 function requireLogin(req, res, next){
     if (!req.session.user){
         return res.status(401).json({error: "Not logged in"});
@@ -41,7 +56,7 @@ app.post("/api/login", async (req,res) => {
         return res.status(400).json({error: "Username and password are required"});
     }
     try{
-        const [rows] = await pool.execute("select id_compte, mot_de_passe_hash, actif, role, nom_utilisateur from compte where nom_utilisateur=?",[username.trim()]);
+        const [rows] = await pool.execute("select id_compte, mot_de_passe_hash, actif, role, nom_utilisateur from Compte where nom_utilisateur=?",[username.trim()]);
         const row = rows[0];
 
         if (!row) {
@@ -57,7 +72,7 @@ app.post("/api/login", async (req,res) => {
             return res.status(403).json({error:"This account is disabled"});
 
         }else{
-            await pool.execute("update compte set date_derniere_connexion = NOW() where id_compte = ?", [row.id_compte]);
+            await pool.execute("update Compte set date_derniere_connexion = NOW() where id_compte = ?", [row.id_compte]);
             req.session.user = { id: row.id_compte, username: row.nom_utilisateur, role: row.role };
             res.status(200).json({id:row.id_compte, username:row.nom_utilisateur, role:row.role});
         }
@@ -161,7 +176,7 @@ app.post('/api/admin/users', async (req, res) => {
     }catch (e){
         await conn.rollback();
         if (e.code === "ER_DUP_ENTRY") {
-            return res.status(409).json({error: "Username, email or phone number already used"});
+            return res.status(409).json({error: "Username, email or professional number already used"});
         }if (e.code === 'ER_CHECK_CONSTRAINT_VIOLATED'){
             return res.status(400).json({error: "A value is not allowed"});
         }
@@ -171,11 +186,25 @@ app.post('/api/admin/users', async (req, res) => {
         conn.release();
     }
 
+});
 
-
-
+app.use("/api/doctor", requireLogin, requireRole("medecin"), loadDoctor);
+app.get("/api/doctor/patients", async (req, res) => {
+    try {
+        const [rows] = await pool.execute(
+            "select id_patient, numero_dossier, nom, prenom, niveau_acces, date_fin from Vue_Patients_Autorises where id_medecin=? order by nom, prenom",
+            [req.medecinId]
+        );
+        res.json(rows);
+    }catch (e){
+        console.error(e);
+        return res.status(500).json({error: "Internal server error"});
+    }
+});
+app.get("/api/doctor/consultations", async (req, res) => {
 
 });
+
 
 
 app.listen(3000, () => {
