@@ -202,7 +202,16 @@ app.get("/api/doctor/patients", async (req, res) => {
     }
 });
 app.get("/api/doctor/consultations", async (req, res) => {
+    try {
+        const [result] = await pool.execute(
+            "select c.id_consultation, c.date_heure_consultation, c.statut, c.motif, concat(p.nom,' ',p.prenom) as patient from Consultation c join Patient p on p.id_patient=c.id_patient where c.id_medecin=? order by c.date_heure_consultation desc",
+            [req.medecinId]
+        );
+        res.send(result);
 
+    }catch (e){
+        return res.status(500).json({error: "Internal sever error"});
+    }
 });
 
 
