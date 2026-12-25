@@ -111,7 +111,7 @@ app.get("/api/admin/users", async (req, res) => {
 
 app.patch("/api/admin/users/:id", async (req, res) => {
     const id = Number(req.params.id);
-    const { active } = req.body || {};
+    const { active } = body || {};
 
     if (!Number.isInteger(id) || typeof active !== "boolean") {
         return res.status(400).json({ error: "Invalid request" });
@@ -243,7 +243,7 @@ app.post("/api/doctor/consultations", async (req, res) => {
    if (!Number.isInteger(id) || typeof date !== "string" || typeof motif !== "string" || date.trim() === "" || motif.trim() === ""){
        return res.status(400).json({error:"Patient, date and reason are required"});
    }
-   if (Number.isNaN(when.getTime()) || date <= new Date()){
+   if (Number.isNaN(when.getTime()) || when <= new Date()){
        return res.status(400).json({error:"The date must be in the future"})
    }else{
        try {
@@ -258,7 +258,8 @@ app.post("/api/doctor/consultations", async (req, res) => {
            }
            if (auth === "ecriture" || auth === "complet"){
                const [result] = await pool.execute("insert into Consultation (id_patient, date_heure_consultation, motif, id_medecin) values (?,?,?,?)",[id,date,motif,req.medecinId]);
-               return res.status(201).json({ id: result.insertId });           }
+               return res.status(201).json({ id: result.insertId });
+           }
 
        }catch (e){
            console.error(e);

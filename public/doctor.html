@@ -10,13 +10,53 @@
         <div class="logo">
             <img src="/assets/logo.png" alt="SilaHealth" style="height: 60px; width: auto;">
         </div>
-        <button class="btn btn-primary d-flex" id="logout">Log out</button>
+        <div class="d-flex gap-2">
+            <a class="btn btn-outline-primary" href="/dashboard.html">Dashboard</a>
+            <button class="btn btn-primary" id="logout">Log out</button>
+        </div>
     </div>
 </nav>
 <main class="container py-4">
     <h1 id="welcome" class="mb-2"></h1>
     <p id="role-info" class="text-muted"></p>
     <p id="info" class="text-danger"></p>
+    <button type="button" class="btn btn-primary mb-3" data-bs-toggle="modal" data-bs-target="#consultModal">
+        Schedule a consultation
+    </button>
+    <div class="modal fade" id="consultModal" tabindex="-1" aria-labelledby="consultModalTitle" aria-hidden="true">
+        <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+            <form class="modal-content" id="consult-form" >
+                <div class="modal-header">
+                    <h5 class="modal-title" id="consultModalTitle">Schedule a consultation</h5>
+                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                </div>
+                <div class="modal-body">
+                    <p id="form-message" class="text-danger"></p>
+                    <div class="mb-3">
+                        <select class="form-select" aria-label="Patient id" name="id_patient" id="patient-select" required>
+                            <option value="" disabled selected>Select the patient</option>                        </select>
+                    </div>
+                    <div class="mb-3">
+
+                    <label for="date" class="form-label">Date for schedule</label>
+                        <input type="datetime-local" class="form-control" name="date" id="date" required>
+                    </div>
+                    <div class="mb-3">
+                        <label for="motif" class="form-label">Reason</label>
+                        <input type="text" class="form-control" name="motif" id="motif" required>
+                    </div>
+                    <p id="form-message">
+
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary" id="createConsult">Schedule</button>
+                </div>
+
+            </form>
+        </div>
+    </div>
+
 
     <h3 class="mb-3">My consultations</h3>
     <div class="border rounded-3 overflow-auto table-responsive">

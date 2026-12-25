@@ -11,6 +11,12 @@ const access_levels = {
     complet: "Full"
 };
 
+const formMsg = document.getElementById("form-message");
+
+const form = document.getElementById("consult-form");
+
+const options = document.getElementById('patient-select');
+
 async function setStatus(id, statut){
     try {
         const response = await fetch('/api/doctor/consultations/'+id.toString(), {
@@ -48,7 +54,18 @@ async function loadPatients(){
         }
         const tbody = document.getElementById('patients');
         tbody.replaceChildren();
+        options.replaceChildren();
+        const defaultOption = document.createElement('option');
+        defaultOption.selected;
+        defaultOption.textContent = "Select a patient";
+        defaultOption.value = "";
+
+        options.appendChild(defaultOption);
         for (const patient of patients){
+            const option = document.createElement('option');
+            option.value = patient.id_patient;
+            option.textContent = patient.nom +' ('+patient.numero_dossier+')';
+            options.appendChild(option);
             const tr = document.createElement('tr');
             for (const [key,cell] of Object.entries(patient)){
                 if (key === "date_fin"){
@@ -92,7 +109,7 @@ async function loadConsultations(){
         tbody.replaceChildren();
 
         const dropDownHtml = `
-                  <button class="btn btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="drop">
+                  <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="drop">
                     Status
                   </button>
                   <ul class="dropdown-menu">
@@ -114,6 +131,12 @@ async function loadConsultations(){
                     addCell(tr, translate[cell]);
                     if (cell !== "planifiee"){
                         drop.classList.add("disabled");
+                        drop.classList.add("btn-secondary");
+                    }
+                    if (cell === "realisee"){
+                        drop.classList.add("btn-success");
+                    }if (cell === "annulee"){
+                        drop.classList.add("btn-danger");
                     }
                 }
                 else{
@@ -146,6 +169,39 @@ function addCell(tr, text) {
     tr.append(td);
     return td;
 }
+
+form.addEventListener("submit" ,async (e) => {
+   e.preventDefault();
+   const consultation = Object.fromEntries(new FormData(form));
+   const {id_patient, date, motif} = consultation || {};
+   try{
+       const response = await fetch("/api/doctor/consultations", {
+           method: "POST",
+           headers: {"Content-Type":"application/json"},
+           body: JSON.stringify({id_patient, date, motif})
+       });
+
+       const data = await response.json();
+
+       if(!response.ok){
+           const {error} = data || {};
+           formMsg.textContent = error;
+           formMsg.className = "text-danger";
+           return;
+       }
+       msg.textContent = "Consultation created with success id number: "+ data.id;
+       msg.className = "text-success";
+       bootstrap.Modal.getOrCreateInstance(document.getElementById("consultModal")).hide();
+       loadConsultations();
+
+   }catch (e){
+       console.error(e);
+       formMsg.textContent = "An error has occurred";
+       formMsg.className = "text-danger";
+       return;
+   }
+
+});
 
 loadConsultations()
 loadPatients()

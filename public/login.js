@@ -17,7 +17,7 @@ function removeAlert(card, msg){
         msg.classList.remove("text-danger");
     }
 }
-
+form.in
 form.addEventListener("submit", async (e) => {
     e.preventDefault();
     msg.textContent = "";
