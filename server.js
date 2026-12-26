@@ -14,6 +14,15 @@ app.use(session({
     cookie:{httpOnly:true, sameSite:'lax', maxAge:2*60*60*1000},
 }));
 
+async function getAccess(medecinId, patientId){
+    const [row] = await pool.execute("SELECT niveau_acces FROM Vue_Patients_Autorises WHERE id_medecin = ? AND id_patient = ?",[medecinId, patientId]);
+    if (row.length === 0){
+        return null;
+    }
+    const auth = row[0].niveau_acces;
+    return auth;
+}
+
 async function loadDoctor(req, res, next){
     try {
         const [row] = await pool.execute("select id_medecin from Medecin where id_compte=?",[req.session.user.id]);
@@ -232,6 +241,50 @@ app.patch("/api/doctor/consultations/:id", async (req, res) => {
         return res.status(500).json({error:"Internal server error"});
     }
 
+});
+
+app.get("/api/doctor/patients/:id", async (req, res) => {
+    const idPatient = Number(req.params.id);
+    if (!Number.isInteger(idPatient)){
+        return res.status(400).json({error:"Invalid id"});
+    }
+    try {
+        const access = await getAccess(req.medecinId, idPatient);
+        if (!access){
+            return res.status(403).json({error:"You have no access to this patient"});
+        }else {
+            const [query] = await pool.execute("select id_patient, numero_dossier, nom, prenom, sexe, date_naissance, groupe_sanguin, telephone, adresse, allergies, antecedents_medicaux from Patient where id_patient=?",[idPatient]);
+            const patient = query[0];
+            const [treatmentsRows] = await pool.execute(`
+                select t.id_medicament, m.nom, m.dosage_reference from Vue_Medicaments_Actifs t
+                join Medicament as m on t.id_medicament=m.id_medicament
+                where t.id_patient=? order by m.nom
+            `,[idPatient]);
+            const treatments = treatmentsRows[0];
+
+            const [prescriptionsRows] = await pool.execute(`
+                select id_prescription, date_prescription, statut, medicament, dose_par_prise, frequence, duree_traitement
+                from Vue_Prescriptions_Detail where id_patient=? order by date_prescription desc `, [idPatient]);
+            const prescriptions = prescriptionsRows[0];
+
+            const [diagnosticsRows] = await pool.execute(`
+                select date_diagnostic, maladie, code_cim, gravite, statut_diagnostic
+                from Vue_Diagnostics_Detail where id_patient=? order by date_diagnostic desc`,[idPatient]);
+            const diagnostics = diagnosticsRows[0];
+
+            const [consultationsRows] = await pool.execute(`
+                select c.id_consultation, c.date_heure_consultation, c.statut, c.motif, concat('Dr ', m.nom) as medecin, c.id_medecin=? as mine
+                from Consultation as c
+                join Medecin as m
+                on c.id_medecin=m.id_medecin order by date_heure_consultation desc`,[req.medecinId]);
+            const consultations = consultationsRows[0];
+
+            res.status(200).json({access, patient, treatments, prescriptions, diagnostics, consultations});
+        }
+    }catch (e) {
+        console.error(e);
+        return res.status(500).json({error:"Internal server error"});
+    }
 
 });
 
@@ -247,11 +300,10 @@ app.post("/api/doctor/consultations", async (req, res) => {
        return res.status(400).json({error:"The date must be in the future"})
    }else{
        try {
-           const [row] = await pool.execute("SELECT niveau_acces FROM Vue_Patients_Autorises WHERE id_medecin = ? AND id_patient = ?",[req.medecinId, id]);
-           if (row.length === 0){
-               return res.status(403).json({error:"You have no access to this patient"})
+           const auth = await getAccess(req.medecinId, id);
+           if (auth === null){
+               return res.status(403).json({error:"You have no access to this patient"});
            }
-           const auth = row[0].niveau_acces;
            if (auth === "lecture"){
                return res.status(403).json({error:"Read-only access to this patient"})
 
