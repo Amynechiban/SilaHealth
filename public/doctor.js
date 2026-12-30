@@ -83,6 +83,10 @@ async function loadPatients(){
                 }
             }
             tbody.appendChild(tr);
+            tr.style.cursor = "pointer";
+            tr.addEventListener("click", () => {
+                window.location.href = "/patient.html?id=" + patient.id_patient;
+            });
         }
 
     }catch (e){
@@ -123,8 +127,11 @@ async function loadConsultations(){
         for (const consultation of consultations){
             const tr = document.createElement('tr');
             const div = document.createElement('div');
+            const button = document.getElementById("drop");
+
             div.innerHTML = dropDownHtml;
             div.className = 'dropdown';
+
             const drop = div.querySelector('.dropdown-toggle');
             for (const [key,cell] of Object.entries(consultation)){
                 if (key === "statut"){
@@ -132,11 +139,13 @@ async function loadConsultations(){
                     if (cell !== "planifiee"){
                         drop.classList.add("disabled");
                         drop.classList.add("btn-secondary");
+
                     }
                     if (cell === "realisee"){
                         drop.classList.add("btn-success");
                     }if (cell === "annulee"){
                         drop.classList.add("btn-danger");
+                    }if (cell === "absent"){
                     }
                 }
                 else{
