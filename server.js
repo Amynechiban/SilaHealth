@@ -255,29 +255,27 @@ app.get("/api/doctor/patients/:id", async (req, res) => {
         }else {
             const [query] = await pool.execute("select id_patient, numero_dossier, nom, prenom, sexe, date_naissance, groupe_sanguin, telephone, adresse, allergies, antecedents_medicaux from Patient where id_patient=?",[idPatient]);
             const patient = query[0];
-            const [treatmentsRows] = await pool.execute(`
+            const [treatments] = await pool.execute(`
                 select t.id_medicament, m.nom, m.dosage_reference from Vue_Medicaments_Actifs t
                 join Medicament as m on t.id_medicament=m.id_medicament
                 where t.id_patient=? order by m.nom
             `,[idPatient]);
-            const treatments = treatmentsRows[0];
 
-            const [prescriptionsRows] = await pool.execute(`
-                select id_prescription, date_prescription, statut, medicament, dose_par_prise, frequence, duree_traitement
+            const [prescriptions] = await pool.execute(`
+                select id_prescription, date_prescription, medicament, dose_par_prise, frequence, duree_traitement,statut
                 from Vue_Prescriptions_Detail where id_patient=? order by date_prescription desc `, [idPatient]);
-            const prescriptions = prescriptionsRows[0];
 
-            const [diagnosticsRows] = await pool.execute(`
+            const [diagnostics] = await pool.execute(`
                 select date_diagnostic, maladie, code_cim, gravite, statut_diagnostic
                 from Vue_Diagnostics_Detail where id_patient=? order by date_diagnostic desc`,[idPatient]);
-            const diagnostics = diagnosticsRows[0];
 
-            const [consultationsRows] = await pool.execute(`
+            const [consultations] = await pool.execute(`
                 select c.id_consultation, c.date_heure_consultation, c.statut, c.motif, concat('Dr ', m.nom) as medecin, c.id_medecin=? as mine
                 from Consultation as c
                 join Medecin as m
-                on c.id_medecin=m.id_medecin order by date_heure_consultation desc`,[req.medecinId]);
-            const consultations = consultationsRows[0];
+                on c.id_medecin = m.id_medecin
+                where c.id_patient = ?
+                order by c.date_heure_consultation desc`,[req.medecinId, idPatient]);
 
             res.status(200).json({access, patient, treatments, prescriptions, diagnostics, consultations});
         }
@@ -320,6 +318,31 @@ app.post("/api/doctor/consultations", async (req, res) => {
        }
 
    }
+});
+
+app.post("/api/doctor/patients/:id/end-followup", async (req, res) => {
+   const id = Number(req.params.id);
+   if (!Number.isInteger(id)){
+       return res.status(400).json({error: "Invalide patient id"});
+   }
+   try {
+       const [result] = await pool.execute(`
+                UPDATE Autorisation
+                SET date_fin = GREATEST(date_debut, CURDATE() - INTERVAL 1 DAY)
+                WHERE id_medecin = ? AND id_patient = ?
+                AND date_debut <= CURDATE() AND (date_fin IS NULL OR date_fin >= CURDATE())`,[req.medecinId, id]
+        );
+       if (result.changedRows === 0){
+           return res.status(404).json({error: "No current follow-up for this patient"});
+       }
+       res.status(200).json({ok:true});
+
+   }catch (e){
+       console.error(e);
+       return res.status(500).json({error:"Internal server error"});
+   }
+
+
 });
 
 

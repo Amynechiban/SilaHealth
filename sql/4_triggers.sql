@@ -104,4 +104,14 @@ BEGIN
     END IF;
 END$$
 
+DROP TRIGGER IF EXISTS trg_autorisation_au$$
+CREATE TRIGGER trg_autorisation_au AFTER UPDATE ON Autorisation FOR EACH ROW
+BEGIN
+    IF NOT (OLD.date_fin <=> NEW.date_fin) THEN
+    INSERT INTO Journal_Audit (table_nom, action, details)
+    VALUES ('Autorisation', 'END DATE',
+        CONCAT('patient ', NEW.id_patient, ' / doctor ', NEW.id_medecin,
+               ': end date ', IFNULL(OLD.date_fin, 'none'), ' -> ', IFNULL(NEW.date_fin, 'none')));
+END IF;
+END$$
 DELIMITER ;
