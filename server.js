@@ -345,6 +345,104 @@ app.post("/api/doctor/patients/:id/end-followup", async (req, res) => {
 
 });
 
+app.get("/api/doctor/medicaments", async (req, res) => {
+    try {
+        const [result] = await pool.execute("select id_medicament, nom, forme, dosage_reference from Medicament order by nom");
+        res.status(200).json(result);
+    }catch (e) {
+        console.error(e);
+        return res.status(500).json({error: "Internal server error"});
+    }
+});
+
+app.get("/api/doctor/interactions", async (req, res) => {
+    const {patient, medicament} = req.query || {};
+    const patientId = Number(patient);
+    const medicamentId = Number(medicament);
+    if (!Number.isInteger(patientId) || !Number.isInteger(medicamentId)){
+        return res.status(400).json({error: "patient and medicament are required"});
+    }
+    try {
+        const access = await getAccess(req.medecinId, patientId);
+        if (!access){
+            return res.status(403).json({error: "You have no access to this patient"});
+
+        }else{
+            const [rows] = await pool.execute(`
+            SELECT m.nom AS medicament, i.gravite, i.description, i.precaution
+            FROM Vue_Medicaments_Actifs a
+            JOIN Medicament m ON m.id_medicament = a.id_medicament
+            JOIN Interaction i ON i.id_medicament_1 = LEAST(a.id_medicament, ?)
+                              AND i.id_medicament_2 = GREATEST(a.id_medicament, ?)
+            WHERE a.id_patient = ?
+        `,[medicamentId, medicamentId, patientId]);
+
+            res.status(200).json(rows);
+
+        }
+
+    }catch (e) {
+        console.error(e);
+        return res.status(500).json({error: "Internal server error"});
+    }
+});
+
+app.post("/api/doctor/prescriptions", async (req, res) => {
+    const {id_consultation, id_medicament, dose_par_prise, frequence, duree_traitement, voie_administration} = req.body || {};
+    const consultationId = Number(id_consultation);
+    const medicamentId = Number(id_medicament);
+    if (typeof dose_par_prise !== "string" || typeof frequence !== "string" || typeof duree_traitement !== "string" || typeof voie_administration !== "string"){
+        return res.status(400).json({error: "Data types are wrong"});
+    }
+    else if (!Number.isInteger(consultationId) || !Number.isInteger(medicamentId) || dose_par_prise.trim() === "" || duree_traitement.trim() === "" || voie_administration.trim() === "" || frequence.trim() === ""){
+        return res.status(400).json({error: "All fields are required"})
+    }
+    let conn;
+    try {
+        const [consultation] = await pool.execute("select id_patient, statut from Consultation where id_consultation=? and id_medecin=?",[consultationId, req.medecinId]);
+        if (!consultation[0]){
+            return res.status(404).json({error: "No consultation with this id"});
+        }
+        const {id_patient, statut} = consultation[0] || {};
+        if (statut !== "realisee"){
+            return res.status(400).json({error: "You can only prescribe after a consultation that took place"});
+        }
+        const access = await getAccess(req.medecinId, id_patient);
+        if (!access){
+            return res.status(403).json({error: "You have no access to this patient"});
+        }
+
+        else if(access === "lecture"){
+            return res.status(403).json({error: "Read-only access to this patient"});
+        }
+        else{
+            conn = await pool.getConnection();
+            await conn.beginTransaction();
+            const [result] = await conn.execute("insert into Prescription (id_consultation, date_prescription, date_debut) values (?,CURDATE(),CURDATE())",[consultationId]);
+            const id = result.insertId;
+            await conn.execute("insert into Contenir (id_medicament,dose_par_prise,frequence,duree_traitement,voie_administration,id_prescription) values (?,?,?,?,?,?)",[medicamentId,dose_par_prise,frequence,duree_traitement,voie_administration,id]);
+            await conn.commit();
+            res.status(201).json({id})
+        }
+
+    }catch (e) {
+        if (conn){
+            await conn.rollback();
+            if (e.sqlState === "45000"){
+                return res.status(409).json({error: e.sqlMessage});
+            }if (e.code === "ER_NO_REFERENCED_ROW_2" || e.code === "ER_NO_REFERENCED_ROW"){
+                return res.status(400).json({error: "Unknown drug id"})
+            }
+        }
+
+        console.error(e);
+        return res.status(500).json({error: "Internal server error"});
+    }finally {
+        if (conn) conn.release();
+
+    }
+});
+
 
 
 app.listen(3000, () => {
