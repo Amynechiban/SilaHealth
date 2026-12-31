@@ -26,7 +26,7 @@
         </div>
         <div class="p-2">
             <!-- Button trigger modal -->
-            <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#staticBackdrop">
+            <button type="button" class="btn btn-danger" data-bs-toggle="modal" data-bs-target="#staticBackdrop">
                 End follow up
             </button>
 
@@ -49,6 +49,69 @@
                 </div>
             </div>
         </div>
+        <div class="p-2">
+            <button type="button" class="btn btn-primary mb-3" id="prescribe-open" data-bs-toggle="modal"  data-bs-target="#prescribeModal">
+                Prescribe
+            </button>
+            <div class="modal fade" id="prescribeModal" tabindex="-1" aria-labelledby="prescribeModalTitle" aria-hidden="true">
+                <div class="modal-dialog modal-lg modal-dialog-scrollable modal-dialog-centered">
+                    <form class="modal-content" id="prescribe-form" >
+                        <div class="modal-header">
+                            <h5 class="modal-title" id="prescribeModalTitle">Prescribe a drug</h5>
+                            <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                        </div>
+                        <div class="modal-body">
+                            <p id="form-message" class="text-danger"></p>
+                            <div class="mb-3">
+                                <label for="consultation-select" class="form-label">Consultation</label>
+                                <select class="form-select" aria-label="Consultation id" name="id_consultation" id="consultation-select" required>
+                                </select>
+                            </div>
+                            <div id="rx-allergies" class="mb-3 alert alert-danger d-none"></div>
+                            <div class="mb-3">
+                                <label for="rx-treatments" class="form-label">Currently taking</label>
+                                <ul id="rx-treatments"></ul>
+                            </div>
+                            <div class="mb-3">
+                                <select class="form-select" name="id_medicament" id="medicament-select" required>
+                                    <option value="" disabled selected>Select the drug</option>
+                                </select>
+                            </div>
+                            <div id="interaction-alert" class="mb-3 alert d-none"></div>
+                            <div class="mb-3">
+                                <label for="dose_par_prise" class="form-label">Dose par prise</label>
+                                <input type="text" class="form-control" name="dose_par_prise" id="dose_par_prise" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="frequence" class="form-label">Frequence</label>
+                                <input type="text" class="form-control" name="frequence" id="frequence" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="duree_traitement" class="form-label">Duree de traitement</label>
+                                <input type="text" class="form-control" name="duree_traitement" id="duree_traitement" required>
+                            </div>
+                            <div class="mb-3">
+                                <label for="voie-administration">Voie d'administration :</label>
+                                <select class="form-select" id="voie-administration" name="voie_administration" required>
+                                    <option value="" disabled selected>-- Choisir une voie --</option>
+                                    <option value="orale">Orale</option>
+                                    <option value="cutanee">Cutanée</option>
+                                    <option value="injectable">Injectable</option>
+                                    <option value="inhalee">Inhalée</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div class="modal-footer">
+                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                            <button type="submit" class="btn btn-primary" id="prescribe-submit">Prescribe</button>
+                        </div>
+
+                    </form>
+                </div>
+            </div>
+
+        </div>
+
     </div>
     <hr>
     <p id="patient-meta"></p>

@@ -3,6 +3,22 @@ const params = new URLSearchParams(window.location.search);
 const id = Number(params.get("id"));
 const endFollowUp = document.getElementById("endFollowUp");
 const confirmEnd = document.getElementById("confirmEnd");
+const form = document.getElementById("prescribe-form");
+const formMsg = document.getElementById("form-message");
+const consultSelect = document.getElementById("consultation-select");
+const medicamentSelect = document.getElementById("medicament-select");
+const allergiesDiv = document.getElementById("rx-allergies");
+const treatmentsUl = document.getElementById("rx-treatments");
+const prescribeOpen = document.getElementById("prescribe-open")
+const interactionAlert = document.getElementById("interaction-alert");
+const prescribeSubmit = document.getElementById("prescribe-submit");
+const GRAVITY_TEXT = {
+    mineure: "minor",
+    moderee: "moderate",
+    majeure: "major",
+    "contre-indiquee": "contra-indicated"
+}
+
 
 const translate = {
     planifiee: "Planned",
@@ -34,6 +50,14 @@ const prescTbody = document.getElementById("prescriptions");
 const diagTbody = document.getElementById("diagnostics");
 
 
+
+
+function clearAlert(){
+    interactionAlert.classname = "mb-3 alert d-none";
+    interactionAlert.replaceChildren();
+    prescribeSubmit.disabled = false;
+    prescribeSubmit.textContent = "Prescribe";
+}
 async function loadFile(){
     try {
         const response = await fetch("/api/doctor/patients/"+id, {
@@ -57,6 +81,30 @@ async function loadFile(){
 
 }
 
+async function loadMedicament(){
+    try {
+        const response = await fetch("/api/doctor/medicaments");
+        const data = await response.json();
+        if (!response.ok){
+            formMsg.textContent = data.error;
+        }
+        else{
+            for (const medicament of data){
+                const option = document.createElement("option");
+                option.value = medicament.id_medicament
+                option.textContent = medicament.nom + " " + medicament.dosage_reference;
+                medicamentSelect.appendChild(option);
+            }
+
+        }
+
+    }catch (e) {
+        console.error(e);
+        formMsg.textContent = "An error has occurred";
+    }
+}
+
+
 function showFile(file){
     const {access, patient, treatments, prescriptions, diagnostics, consultations} = file;
     const title = patient.sexe === "F" ? "Mrs " : "Mr ";
@@ -69,6 +117,8 @@ function showFile(file){
     consultTbody.replaceChildren();
     prescTbody.replaceChildren();
     diagTbody.replaceChildren();
+    treatmentsUl.replaceChildren();
+
 
     patientName.textContent = title + patient.nom + " " + patient.prenom;
     patientMeta.textContent = patient.numero_dossier + " · Access: " + access_levels[access];
@@ -76,7 +126,11 @@ function showFile(file){
     if (patient.allergies) {
         Allergies.textContent = "Allergies: " + patient.allergies;
         Allergies.classList.remove("d-none");
+        allergiesDiv.textContent = "Allergies: " + patient.allergies;
+        allergiesDiv.classList.remove("d-none");
+
     } else {
+        allergiesDiv.classList.add("d-none");
         Allergies.classList.add("d-none");
     }
 
@@ -84,12 +138,17 @@ function showFile(file){
         const unallowedKeys = ["id_patient","nom", "prenom", "allergies", "numero_dossier"];
         if (!unallowedKeys.includes(key)){
             const li = document.createElement('li');
+            const strong = document.createElement("strong");
 
             if (key === "antecedents_medicaux"){
-                li.innerHTML = `<strong>History:</strong> ${value || "None"}`;
+                strong.textContent = "History: ";
+                li.append(strong, value || "None");
 
             }
-            else li.innerHTML = `<strong>${INFO_LABELS[key]}</strong>: ${value}`;
+            else {
+                strong.textContent = INFO_LABELS[key] + ": ";
+                li.append(strong, value);
+            }
             li.className = "list-group-item";
             patientInfo.appendChild(li);
         }
@@ -105,8 +164,8 @@ function showFile(file){
         const li = document.createElement("li");
         li.textContent = t.nom + " " + t.dosage_reference;
         li.className = "list-group-item";
-
         Treatments.appendChild(li);
+        treatmentsUl.appendChild(li.cloneNode(true));
     }
     const dropDownHtml = `
                   <button class="btn btn-primary dropdown-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false" id="drop">
@@ -130,6 +189,7 @@ function showFile(file){
 
         const drop = div.querySelector('.dropdown-toggle');
         for (const [key, cell] of Object.entries(consultation)) {
+
             if (key === "statut") {
                 addCell(tr, translate[cell]);
                 if (cell !== "planifiee") {
@@ -153,6 +213,7 @@ function showFile(file){
                 addCell(tr, cell);
             }
         }
+
         const dropdownLinks = div.querySelectorAll('.dropdown-item');
 
         addCell(tr, '').appendChild(div);
@@ -166,6 +227,17 @@ function showFile(file){
         });
 
     }
+    consultSelect.replaceChildren();
+    const htmlOption = `<option value="" disabled selected>Select the consultation</option>`
+    consultSelect.innerHTML = htmlOption;
+    const myConsultFiltred = consultations.filter((c) => c.mine && c.statut === "realisee");
+    for (const c of myConsultFiltred){
+        const option = document.createElement("option");
+        option.value = c.id_consultation;
+        option.textContent = c.date_heure_consultation.slice(0, 10) + " · " + c.motif;
+        consultSelect.appendChild(option);
+    }
+    prescribeOpen.disabled = myConsultFiltred.length === 0 || access === "lecture";
     for (const prescription of prescriptions){
         const tr = document.createElement('tr');
         const div = document.createElement('div');
@@ -250,7 +322,6 @@ endFollowUp.addEventListener('click', async (e) => {
         }else{
             msg.textContent = "Follow up ended with success";
             msg.className = "text-success";
-            bootstrap.Modal.getOrCreateInstance(document.getElementById("consultModal")).hide();
             window.location.href = "/doctor.html";
 
         }
@@ -260,5 +331,72 @@ endFollowUp.addEventListener('click', async (e) => {
         msg.classList.add("text-danger");
     }
 });
+
+form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    formMsg.replaceChildren();
+    const data = Object.fromEntries(new FormData(form));
+    try{
+        const response = await fetch("/api/doctor/prescriptions", {
+            method:"POST",
+            headers: {"Content-Type":"application/json"},
+            body: JSON.stringify(data)
+        });
+        const result = await response.json();
+        if (!response.ok){
+            formMsg.textContent = result.error;
+            return;
+        }
+        bootstrap.Modal.getOrCreateInstance(document.getElementById("prescribeModal")).hide();
+        form.reset();
+        clearAlert();
+        msg.textContent = "Operation successful";
+        msg.className = "text-success";
+        loadFile();
+    }catch (e) {
+        console.error(e);
+        formMsg.textContent = "An error has occurred";
+    }
+
+});
+
+medicamentSelect.addEventListener('change', async (e) => {
+   const url = "/api/doctor/interactions?patient=" + id + "&medicament=" + medicamentSelect.value;
+   try{
+       clearAlert();
+       const response = await fetch(url);
+       const data = await response.json();
+       if (!response.ok){
+           formMsg.textContent = data.error;
+           return;
+       }
+       if (data.length === 0) interactionAlert.classList.add("d-none");
+       else{
+           const strong = document.createElement("strong");
+           const ul = document.createElement("ul");
+           const blocked = data.some((row) => row.gravite === "contre-indiquee");
+           if (blocked) prescribeSubmit.disabled = true;
+           else prescribeSubmit.textContent = "Prescribe anyway";
+           strong.textContent = blocked
+               ? "Contra-indicated: this drug cannot be prescribed."
+               : "Warning: known interaction.";
+           interactionAlert.className = blocked ? "mb-3 alert alert-danger" : "mb-3 alert alert-warning";
+           for (const row of data){
+               const li = document.createElement("li");
+               li.textContent = "With " + row.medicament + ' ('+row.gravite+'): '+row.description+". Precaution: "+ row.precaution;
+               ul.appendChild(li);
+           }
+           interactionAlert.append(strong,ul);
+       }
+
+   }catch (e) {
+       console.error(e);
+       formMsg.textContent = "An error has occurred";
+
+   }
+
+});
+
 loadFile();
+loadMedicament();
 
