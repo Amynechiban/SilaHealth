@@ -120,7 +120,7 @@ app.get("/api/admin/users", async (req, res) => {
 
 app.patch("/api/admin/users/:id", async (req, res) => {
     const id = Number(req.params.id);
-    const { active } = body || {};
+    const { active } = req.body || {};
 
     if (!Number.isInteger(id) || typeof active !== "boolean") {
         return res.status(400).json({ error: "Invalid request" });
@@ -441,6 +441,45 @@ app.post("/api/doctor/prescriptions", async (req, res) => {
         if (conn) conn.release();
 
     }
+});
+app.patch("/api/doctor/prescriptions/:id", async (req, res) => {
+   const {statut} = req.body || {};
+   const id = Number(req.params.id);
+   if (!Number.isInteger(id) || ( statut !== "terminee" && statut !== "annulee")){
+       return res.status(400).json({error: "Invalid request"});
+   }
+   try {
+       const [result] = await pool.execute(`
+               SELECT c.id_patient
+                FROM Prescription p
+                JOIN Consultation c ON c.id_consultation = p.id_consultation
+                WHERE p.id_prescription = ? AND p.statut = 'active'
+       
+       `    ,[id]);
+       if (!result[0]){
+           return res.status(404).json({error: "No active prescription with this id"});
+       }
+       const access = await getAccess(req.medecinId, result[0].id_patient);
+       if (!access){
+           return res.status(403).json({error: "You have no access to this patient"});
+       }
+       else if(access === "lecture"){
+           return res.status(403).json({error: "Read-only access to this patient"});
+
+       }
+       await pool.execute(
+           "UPDATE Prescription SET statut = ?, date_fin = CURDATE() WHERE id_prescription = ? AND statut = 'active'",
+           [statut, id]
+       );
+       res.status(200).json({ok:true});
+
+
+   }catch (e) {
+       console.error(e);
+       return res.status(500).json({error: "Internal server error"});
+   }
+
+
 });
 
 

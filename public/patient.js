@@ -18,6 +18,9 @@ const GRAVITY_TEXT = {
     majeure: "major",
     "contre-indiquee": "contra-indicated"
 }
+const PRESCRIPTION_TEXT = {
+    active: "Active", terminee: "Finished", annulee: "Cancelled"
+};
 
 
 const translate = {
@@ -53,7 +56,7 @@ const diagTbody = document.getElementById("diagnostics");
 
 
 function clearAlert(){
-    interactionAlert.classname = "mb-3 alert d-none";
+    interactionAlert.className = "mb-3 alert d-none";
     interactionAlert.replaceChildren();
     prescribeSubmit.disabled = false;
     prescribeSubmit.textContent = "Prescribe";
@@ -102,6 +105,17 @@ async function loadMedicament(){
         console.error(e);
         formMsg.textContent = "An error has occurred";
     }
+}
+
+function stopButton(prescription, statut, text) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.className = "btn btn-sm btn-outline-secondary";
+    button.textContent = text;
+    button.addEventListener('click', () => {
+        stopPrescription(prescription.id_prescription, statut);
+    });
+    return button;
 }
 
 
@@ -240,29 +254,17 @@ function showFile(file){
     prescribeOpen.disabled = myConsultFiltred.length === 0 || access === "lecture";
     for (const prescription of prescriptions){
         const tr = document.createElement('tr');
-        const div = document.createElement('div');
-        const button = document.getElementById("drop");
-
-        div.innerHTML = dropDownHtml;
-        div.className = 'dropdown';
-
-        const drop = div.querySelector('.dropdown-toggle');
         for (const [key,cell] of Object.entries(prescription)){
-            addCell(tr, cell);
-
+            addCell(tr, key === "statut" ? PRESCRIPTION_TEXT[cell] : cell);
         }
-        const dropdownLinks = div.querySelectorAll('.dropdown-item');
-
-        addCell(tr,'').appendChild(div);
+        const action = addCell(tr, '');
+        if (prescription.statut === "active" && access !== "lecture") {
+            const box = document.createElement("div");
+            box.className = "d-flex gap-1";
+            box.append(stopButton(prescription, "terminee", "Finished"), stopButton(prescription, "annulee", "Cancel"));
+            action.appendChild(box);
+        }
         prescTbody.appendChild(tr);
-
-        dropdownLinks.forEach((link) => {
-            link.addEventListener('click', (event) => {
-                event.preventDefault();
-                setStatus(consultation.id_consultation, link.dataset.statut);
-            });
-        });
-
     }
     for (const diagnostic of diagnostics){
         const tr = document.createElement('tr');
@@ -308,6 +310,26 @@ function addCell(tr, text) {
     tr.append(td);
     return td;
 }
+async function stopPrescription(prescriptionId, statut) {
+    try {
+        const response = await fetch("/api/doctor/prescriptions/" + prescriptionId, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ statut: statut })
+        });
+        const data = await response.json();
+        if (!response.ok) {
+            msg.textContent = data.error;
+            msg.className = "text-danger";
+            return;
+        }
+        loadFile();
+    } catch (e) {
+        console.error(e);
+        msg.textContent = "Something went wrong";
+        msg.className = "text-danger";
+    }
+}
 
 endFollowUp.addEventListener('click', async (e) => {
     try{
@@ -331,6 +353,7 @@ endFollowUp.addEventListener('click', async (e) => {
         msg.classList.add("text-danger");
     }
 });
+
 
 form.addEventListener('submit', async (e) => {
     e.preventDefault();
